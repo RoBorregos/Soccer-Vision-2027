@@ -31,4 +31,11 @@ constexpr bool frontRight = true;
 constexpr bool backLeft = true;
 constexpr bool backRight = false;
 } // namespace inversions
+
+namespace gains {
+constexpr float frontLeft = 1.1f;
+constexpr float frontRight = 1.0f;
+constexpr float backLeft = 1.0f;
+constexpr float backRight = 1.0f;
+} // namespace gains
 } // namespace motorConstants
