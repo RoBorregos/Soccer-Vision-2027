@@ -50,7 +50,7 @@ void Motors::move(float degree, float speed, float rotation) {
     float angle3 = (degree - motors_[2]->getWheelAngle() - kOffset) * kDegreesToRadians;
     float angle4 = (degree - motors_[3]->getWheelAngle() - kOffset) * kDegreesToRadians;
 
-    pwm[0] = speed * 0.90f * cosf(angle1) + rotation;
+    pwm[0] = speed * 1.1f * cosf(angle1) + rotation;
     pwm[1] = speed * 1.0f * cosf(angle2) + rotation;
     pwm[2] = speed * 1.0f * cosf(angle3) + rotation;
     pwm[3] = speed * 1.0f * cosf(angle4) + rotation;
