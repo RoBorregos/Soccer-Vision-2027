@@ -36,7 +36,7 @@ static Camera camera(Serial2, true);
 constexpr float kDeadband = 10.0f; // allowed error (deg)
 constexpr float kMinRot = 35.0f;
 constexpr float kMaxRot = 120.0f;
-// Flip to +1 if the robot turns away from the ball
+// Flip the sign (+1 / -1) if the robot turns away from the ball
 constexpr float kRotSign = 1.0f;
 constexpr uint32_t kLostMS = 250;
 constexpr uint32_t kPrintMS = 200;

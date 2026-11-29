@@ -32,8 +32,8 @@ void Camera::read() {
 
 void Camera::process(const char *line) {
     float dist, ang, area, yDist, yAng, bDist, bAng;
-    if (sscanf(line, "%f %f %f %f %f %f %f", &dist, &ang, &area, &yDist, &yAng, &bDist,
-               &bAng) != 7)
+    if (sscanf(line, "%f %f %f %f %f %f %f", &dist, &ang, &area, &yDist, &yAng,
+               &bDist, &bAng) != 7)
         return;
 
     ballDistance = dist;
@@ -58,13 +58,14 @@ void Camera::process(const char *line) {
     goalSeen = goalDistance > 1e-3f;
     ownSeen = ownDistance > 1e-3f;
 
-    if (goalSeen)
-        lastValidBallAngle = goalAngle;
+    if (ballSeen)
+        lastValidBallAngle = ballAngle;
 
     lastUpdate_ = millis();
     frameCount_++;
 }
 
 bool Camera::fresh(uint32_t timeoutMS) const {
-    return (millis() - lastUpdate_) < timeoutMS;
+    // No frame received yet: lastUpdate_ == 0 would look fresh during boot
+    return frameCount_ > 0 && (millis() - lastUpdate_) < timeoutMS;
 }
