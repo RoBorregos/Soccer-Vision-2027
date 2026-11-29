@@ -15,7 +15,8 @@ void setup() {
     Serial1.begin(115200);
     while (!Serial && millis() < 3000) {
     }
-    Serial.println("test_camera_raw: waiting for OpenMV data on Serial1 (pin 0 = RX1)");
+    Serial.println(
+        "test_camera_raw: waiting for OpenMV data on Serial1 (pin 0 = RX1)");
 }
 
 void loop() {

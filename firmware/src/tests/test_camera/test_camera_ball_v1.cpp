@@ -1,7 +1,8 @@
 /**
  * @file test_camera_ball_v1.cpp
  *
- * @brief v1: the robot rotates in place to keep the ball centered (heading only)
+ * @brief v1: the robot rotates in place to keep the ball centered (heading
+ * only)
  */
 
 #include "Camera.hpp"
@@ -61,7 +62,7 @@ void setup() {
 
 void loop() {
     camera.read();
-    
+
     if (camera.frameCount() != lastFrame) {
         lastFrame = camera.frameCount();
         uint32_t frameMS = camera.lastUpdateMS();
@@ -82,9 +83,9 @@ void loop() {
         else if (!camera.ballSeen)
             Serial.println("[camera] data OK, ball not seen");
         else
-            Serial.printf("[camera] ball dist=%.1f ang=%.1f rot=%.1f dt=%.0fms\n",
-                          camera.ballDistance, camera.ballAngle, rot,
-                          lastDt * 1000.0f);
+            Serial.printf(
+                "[camera] ball dist=%.1f ang=%.1f rot=%.1f dt=%.0fms\n",
+                camera.ballDistance, camera.ballAngle, rot, lastDt * 1000.0f);
     }
 
     if (millis() - lastSeenMS > kLostMS) {

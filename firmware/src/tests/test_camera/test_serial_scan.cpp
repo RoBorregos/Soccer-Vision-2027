@@ -66,8 +66,9 @@ void loop() {
         if (p.bytes == 0)
             continue;
         any = true;
-        Serial.printf("%s (RX pin %u, TX pin %u): %lu bytes | last: \"%s\"\n", p.name,
-                      p.rxPin, p.txPin, (unsigned long)p.bytes, p.sample);
+        Serial.printf("%s (RX pin %u, TX pin %u): %lu bytes | last: \"%s\"\n",
+                      p.name, p.rxPin, p.txPin, (unsigned long)p.bytes,
+                      p.sample);
     }
     if (!any)
         Serial.println("no data on any port");

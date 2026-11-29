@@ -103,8 +103,8 @@ static float approachSpeed(float dist, float angle) {
     if (absAngle > kMaxDriveAngle)
         return 0.0f;
 
-    float t = clampf((dist - kStrikeDist) / (kSlowDist - kStrikeDist), 0.0f,
-                     1.0f);
+    float t =
+        clampf((dist - kStrikeDist) / (kSlowDist - kStrikeDist), 0.0f, 1.0f);
     float speed = kMinSpeed + (kMaxSpeed - kMinSpeed) * t;
 
     float align = cosf(absAngle * (float)M_PI / 180.0f);
@@ -168,8 +168,7 @@ void loop() {
             rot = pid.update(camera.ballAngle, lastDt);
             driveDeg = clampf(kAngleSign * camera.ballAngle, -kMaxSteerDeg,
                               kMaxSteerDeg);
-            targetSpeed =
-                approachSpeed(camera.ballDistance, camera.ballAngle);
+            targetSpeed = approachSpeed(camera.ballDistance, camera.ballAngle);
 
             if (camera.ballDistance < kStrikeDist &&
                 fabsf(camera.ballAngle) < kStrikeAngle)

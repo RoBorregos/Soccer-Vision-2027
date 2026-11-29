@@ -21,7 +21,8 @@ void setup() {
     Serial.begin(115200);
     camera.init(115200);
     delay(1000);
-    Serial.println("test_camera_mirror: waiting for OpenMV on Serial2 (pin 7 = RX2)");
+    Serial.println(
+        "test_camera_mirror: waiting for OpenMV on Serial2 (pin 7 = RX2)");
 }
 
 void loop() {
@@ -52,11 +53,10 @@ void loop() {
         return;
     }
 
-    Serial.printf("[mirror] %.0fHz | ball %s d=%.1f a=%.1f | goal %s d=%.1f "
-                  "a=%.1f | own %s d=%.1f a=%.1f\n",
-                  hz, camera.ballSeen ? "Y" : "n", camera.ballDistance,
-                  camera.ballAngle, camera.goalSeen ? "Y" : "n",
-                  camera.goalDistance, camera.goalAngle,
-                  camera.ownSeen ? "Y" : "n", camera.ownDistance,
-                  camera.ownAngle);
+    Serial.printf(
+        "[mirror] %.0fHz | ball %s d=%.1f a=%.1f | goal %s d=%.1f "
+        "a=%.1f | own %s d=%.1f a=%.1f\n",
+        hz, camera.ballSeen ? "Y" : "n", camera.ballDistance, camera.ballAngle,
+        camera.goalSeen ? "Y" : "n", camera.goalDistance, camera.goalAngle,
+        camera.ownSeen ? "Y" : "n", camera.ownDistance, camera.ownAngle);
 }
