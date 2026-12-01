@@ -25,7 +25,7 @@ static Motor bR{mc::ids::backRightIn1, mc::ids::backRightIn2,
 
 static Motors motors(fL, fR, bL, bR);
 
-constexpr float kSpeed = 60.0f;
+constexpr float kSpeed = 140.0f;
 constexpr float kRotation = 45.0f;
 constexpr uint32_t kMoveMS = 1500;
 
@@ -48,7 +48,7 @@ void setup() {
 }
 
 void loop() {
-    hold(0, 0, kRotation, kMoveMS);
+    // hold(0, 0, kRotation, kMoveMS);
 
     // Foward
     // hold(0, kSpeed, 0, kMoveMS);
