@@ -4,7 +4,7 @@
 
 Motor m{motorConstants::ids::frontRightIn1, motorConstants::ids::frontRightIn2,
         motorConstants::ids::frontRightPwm, false,
-        motorConstants::angles::frontRight};
+        motorConstants::angles::frontRight, motorConstants::gains::frontRight};
 
 void setup() {
     Serial.begin(115200);

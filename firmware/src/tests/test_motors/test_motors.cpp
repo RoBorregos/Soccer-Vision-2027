@@ -12,16 +12,16 @@ namespace mc = motorConstants;
 
 static Motor fL{mc::ids::frontLeftIn1, mc::ids::frontLeftIn2,
                 mc::ids::frontLeftPwm, mc::inversions::frontLeft,
-                mc::angles::frontLeft};
+                mc::angles::frontLeft, mc::gains::frontLeft};
 static Motor fR{mc::ids::frontRightIn1, mc::ids::frontRightIn2,
                 mc::ids::frontRightPwm, mc::inversions::frontRight,
-                mc::angles::frontRight};
+                mc::angles::frontRight, mc::gains::frontRight};
 static Motor bL{mc::ids::backLeftIn1, mc::ids::backLeftIn2,
                 mc::ids::backLeftPwm, mc::inversions::backLeft,
-                mc::angles::backLeft};
+                mc::angles::backLeft, mc::gains::backLeft};
 static Motor bR{mc::ids::backRightIn1, mc::ids::backRightIn2,
                 mc::ids::backRightPwm, mc::inversions::backRight,
-                mc::angles::backRight};
+                mc::angles::backRight, mc::gains::backRight};
 
 static Motors motors(fL, fR, bL, bR);
 
@@ -53,10 +53,10 @@ void loop() {
     // oneByOne();
 
     // Rotate
-    hold(0, 0, kRotation, kMoveMS);
+    // hold(0, 0, kRotation, kMoveMS);
 
     // Foward
-    // hold(0, kSpeed, 0, kMoveMS);
+    hold(0, kSpeed, 0, kMoveMS);
 
     // Right
     // hold(90,kSpeed,0,kMoveMS);

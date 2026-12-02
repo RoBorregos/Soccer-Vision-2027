@@ -24,19 +24,31 @@ void Motors::init() {
 }
 
 void Motors::move(float degree, float speed, float rotation) {
-    float pwm[kNumMotors];
-    float maxPWM = 0.0f;
+    if (!isfinite(degree) || !isfinite(speed) || !isfinite(rotation)) {
+        coast();
+        return;
+    }
+
+    rotation = fminf(fmaxf(rotation, -kMaxPWM), kMaxPWM);
+
+    float translation[kNumMotors];
+    float scale = 1.0f;
 
     for (size_t i = 0; i < kNumMotors; i++) {
         float angle = (degree - motors_[i]->getWheelAngle() - kOffset) *
                       kDegreesToRadians;
-        pwm[i] = speed * cosf(angle) + rotation;
-        maxPWM = fmaxf(maxPWM, fabsf(pwm[i]));
+        translation[i] = speed * motors_[i]->getGain() * cosf(angle);
+
+        float magnitude = fabsf(translation[i]);
+        if (magnitude > 0.0f) {
+            float headroom =
+                kMaxPWM - (translation[i] > 0.0f ? rotation : -rotation);
+            scale = fminf(scale, headroom / magnitude);
+        }
     }
-    float scale = (maxPWM > kMaxPWM) ? kMaxPWM / maxPWM : 1.0f;
 
     for (size_t i = 0; i < kNumMotors; i++) {
-        motors_[i]->setSpeed((int)lroundf(pwm[i] * scale));
+        motors_[i]->setSpeed((int)lroundf(translation[i] * scale + rotation));
     }
 }
 
