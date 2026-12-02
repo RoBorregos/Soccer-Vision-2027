@@ -7,17 +7,11 @@
  */
 
 #include "Motors.hpp"
-#include "../../../include/constants/motorConstants.hpp"
 #include <math.h>
-
-namespace mc = motorConstants;
 
 static const float kOffset = 90.0f;
 static const float kDegreesToRadians = M_PI / 180;
 static const float kMaxPWM = 255.0f;
-static constexpr float kWheelGain[] = {
-    mc::gains::frontLeft, mc::gains::frontRight, mc::gains::backLeft,
-    mc::gains::backRight};
 
 Motors::Motors(Motor &front_left, Motor &front_right, Motor &back_left,
                Motor &back_right)
@@ -30,6 +24,11 @@ void Motors::init() {
 }
 
 void Motors::move(float degree, float speed, float rotation) {
+    if (!isfinite(degree) || !isfinite(speed) || !isfinite(rotation)) {
+        coast();
+        return;
+    }
+
     rotation = fminf(fmaxf(rotation, -kMaxPWM), kMaxPWM);
 
     float translation[kNumMotors];
@@ -38,7 +37,7 @@ void Motors::move(float degree, float speed, float rotation) {
     for (size_t i = 0; i < kNumMotors; i++) {
         float angle = (degree - motors_[i]->getWheelAngle() - kOffset) *
                       kDegreesToRadians;
-        translation[i] = speed * kWheelGain[i] * cosf(angle);
+        translation[i] = speed * motors_[i]->getGain() * cosf(angle);
 
         float magnitude = fabsf(translation[i]);
         if (magnitude > 0.0f) {
