@@ -51,8 +51,8 @@ void Camera::process(const char *line) {
         ownAngle = yAng;
     }
 
-    if (isMirror_)
-        goalAngle += 25.0f;
+    // No per-object angle offset here: the OpenMV script calibrates angle 0
+    // (ANGLE_OFFSET) for the ball and both goals alike.
 
     ballSeen = ballDistance > 1e-3f;
     goalSeen = goalDistance > 1e-3f;

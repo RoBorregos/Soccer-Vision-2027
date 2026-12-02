@@ -8,8 +8,10 @@
  *  - Mirror (omni) camera, Serial2: ball and goal angles in [-180, 180],
  *    0 = front, + = left. Distances are image pixels (valid ~10..100 px).
  *    The ball disappears when it touches the robot (inside the robot radius).
- *  - Frontal camera, Serial1: confirms the ball right in front of the robot,
- *    covering part of the mirror blind zone.
+ *  - Frontal camera, Serial1: better view of what is in front. Ball and goal
+ *    come from it first; the mirror is the fallback when the front does not
+ *    see the object or both cameras disagree. It also confirms the ball
+ *    right in front of the robot, covering part of the mirror blind zone.
  *  - BNO085: every camera frame is converted into an absolute IMU heading, so
  *    the 100 Hz control loop does not wait for the (slower) cameras.
  *
@@ -102,23 +104,38 @@ constexpr float kAlignDeg = 10.0f;    // ball on the goal-ball line
 constexpr float kFrontNearPx = 45.0f; // front camera (test_camera_ball_v2)
 constexpr float kFrontCenterDeg = 15.0f;
 
+// ---- Front camera model and fusion (calibrate)
+// The front camera reports (dist, ang) from a reference point at the bottom
+// centre of the image, which is not a bearing. The bearing is rebuilt from
+// the horizontal pixel offset: atan(dx / focal). + right on that camera.
+constexpr float kFrontSign = -1.0f;     // to the mirror convention (+ left)
+constexpr float kFrontFocalPx = 230.0f; // QVGA focal length in pixels
+// Front camera height above the reference (px) -> equivalent mirror px, so
+// the approach thresholds keep one unit. Fill it from the serial print
+// ("fdy" vs "md") with the ball at several distances in front.
+constexpr float kFrontDyPx[] = {0.0f, 40.0f, 80.0f, 120.0f};
+constexpr float kMirrorEqPx[] = {12.0f, 25.0f, 50.0f, 100.0f};
+constexpr float kFuseMaxDiffDeg = 25.0f; // cameras disagree -> trust mirror
+
 // ---- Speeds (PWM 0..255)
-constexpr float kApproachMaxSpeed = 150.0f;
-constexpr float kApproachMinSpeed = 80.0f;
-constexpr float kOrbitSpeed = 130.0f;
-constexpr float kPushSpeed = 200.0f;
+constexpr float kApproachMaxSpeed = 110.0f;
+constexpr float kApproachMinSpeed = 70.0f;
+constexpr float kOrbitSpeed = 80.0f;
+constexpr float kPushSpeed = 140.0f;
 constexpr float kBackoffSpeed = 110.0f;
-constexpr float kAccelPerSec = 400.0f;
+constexpr float kAccelPerSec = 350.0f;
 
 // ---- Timing
 constexpr uint32_t kLoopUs = 10000;
+constexpr uint32_t kFreshMS = 150; // a camera observation still counts as live
 constexpr uint32_t kBallLostMS = 300;
 constexpr uint32_t kGoalLostMS = 300;
 constexpr uint32_t kBlindMemoryMS = 400;  // ball vanished while touching
 constexpr uint32_t kNothingSeenMS = 1000; // then face the power-on heading
 constexpr uint32_t kPushMaxMS = 2000;
 constexpr uint32_t kBackoffMS = 400;
-constexpr uint32_t kImuStaleMS = 500;
+constexpr uint32_t kImuStaleMS = 500;  // no IMU sample -> coast and recover
+constexpr uint32_t kImuRetryMS = 1000; // re-init attempts while lost
 constexpr uint32_t kStartDelayMS = 3000;
 constexpr uint32_t kPrintMS = 200;
 
@@ -134,6 +151,14 @@ struct Track {
     uint32_t seenMS = 0; // 0 = never seen
 };
 
+// Raw sighting from one camera (heading already absolute, distance in mirror
+// px). The fused ball / goal tracks are built from these every loop.
+struct Obs {
+    float heading = 0.0f;
+    float distance = 0.0f;
+    uint32_t ms = 0; // 0 = never seen
+};
+
 static PIDController pid(pidc::kP, pidc::kI, pidc::kD);
 
 static State state = State::kSearch;
@@ -142,6 +167,9 @@ static float backSide = 1.0f; // latched orbit side while in BACK
 static uint32_t stateStartMS = 0;
 
 static Track ball, goal;
+static Obs mirrorBall, mirrorGoal, frontBall, frontGoal;
+static char ballSrc = '-', goalSrc = '-'; // F = front, M = mirror
+static float frontDy = 0.0f;              // last front ball dy (calibration)
 static uint32_t lastMirrorFrame = 0;
 static uint32_t lastFrontFrame = 0;
 static uint32_t nearAlignedMS = 0; // mirror: ball close and on the goal line
@@ -150,10 +178,11 @@ static uint32_t frontNearMS = 0;   // front camera: ball close and centred
 static uint32_t anySeenMS = 0;     // any camera saw the ball or the goal
 static float homeYaw = 0.0f;       // power-on heading (facing enemy goal)
 
-static bool enabled = true;
 static uint32_t lastLoopUs = 0;
-static float lastYaw = 0.0f;
-static uint32_t lastYawChangeMS = 0;
+static float yawOffset = 0.0f;   // keeps the yaw reference across IMU resets
+static float lastGoodYaw = 0.0f; // corrected yaw before the IMU was lost
+static bool imuLost = false;
+static uint32_t lastImuRetryMS = 0;
 static float currentSpeed = 0.0f;
 
 static float clampf(float v, float lo, float hi) {
@@ -212,6 +241,30 @@ static void setState(State s, uint32_t now) {
     stateStartMS = now;
 }
 
+// Front camera (dist, ang) -> bearing (+ left) and height above reference
+static float frontBearing(float dist, float ang, float *dy) {
+    float a = ang / kRadToDeg;
+    float dx = dist * sinf(a);
+    *dy = dist * cosf(a);
+    return kFrontSign * atanf(dx / kFrontFocalPx) * kRadToDeg;
+}
+
+// Linear interpolation on the front dy -> mirror px table (clamped)
+static float frontToMirrorPx(float dy) {
+    constexpr size_t n = sizeof(kFrontDyPx) / sizeof(kFrontDyPx[0]);
+    if (dy <= kFrontDyPx[0])
+        return kMirrorEqPx[0];
+    for (size_t i = 1; i < n; i++) {
+        if (dy <= kFrontDyPx[i]) {
+            float t =
+                (dy - kFrontDyPx[i - 1]) / (kFrontDyPx[i] - kFrontDyPx[i - 1]);
+            return kMirrorEqPx[i - 1] +
+                   t * (kMirrorEqPx[i] - kMirrorEqPx[i - 1]);
+        }
+    }
+    return kMirrorEqPx[n - 1];
+}
+
 static void readCameras(float yaw, uint32_t now) {
     mirrorCam.read();
     frontCam.read();
@@ -222,29 +275,14 @@ static void readCameras(float yaw, uint32_t now) {
             anySeenMS = now;
 
         if (mirrorCam.goalSeen) {
-            float target = wrap180(yaw + kCamToImu * mirrorCam.goalAngle);
-            if (recent(goal.seenMS, kGoalLostMS, now)) {
-                float delta = wrap180(target - goal.heading);
-                target = wrap180(goal.heading + kGoalAlpha * delta);
-            }
-            goal.heading = target;
-            goal.distance = mirrorCam.goalDistance;
-            goal.seenMS = now;
+            mirrorGoal.heading = wrap180(yaw + kCamToImu * mirrorCam.goalAngle);
+            mirrorGoal.distance = mirrorCam.goalDistance;
+            mirrorGoal.ms = now;
         }
-
         if (mirrorCam.ballSeen) {
-            ball.heading = wrap180(yaw + kCamToImu * mirrorCam.ballAngle);
-            ball.distance = mirrorCam.ballDistance;
-            ball.seenMS = now;
-
-            float phi = fabsf(ballFromGoal());
-            if (ball.distance < kNearPx && phi < kAlignDeg) {
-                nearAlignedMS = now;
-            } else if (ball.distance > kNearPx * kAwayFactor ||
-                       phi > kFrontExitDeg) {
-                nearAlignedMS = 0;
-                ballAwayMS = now;
-            }
+            mirrorBall.heading = wrap180(yaw + kCamToImu * mirrorCam.ballAngle);
+            mirrorBall.distance = mirrorCam.ballDistance;
+            mirrorBall.ms = now;
         }
     }
 
@@ -252,9 +290,77 @@ static void readCameras(float yaw, uint32_t now) {
         lastFrontFrame = frontCam.frameCount();
         if (frontCam.ballSeen || frontCam.goalSeen)
             anySeenMS = now;
-        if (frontCam.ballSeen && frontCam.ballDistance < kFrontNearPx &&
-            fabsf(frontCam.ballAngle) < kFrontCenterDeg)
-            frontNearMS = now;
+
+        float dy;
+        if (frontCam.goalSeen) {
+            float bearing =
+                frontBearing(frontCam.goalDistance, frontCam.goalAngle, &dy);
+            frontGoal.heading = wrap180(yaw + kCamToImu * bearing);
+            frontGoal.distance = 0.0f; // unused for the goal
+            frontGoal.ms = now;
+        }
+        if (frontCam.ballSeen) {
+            float bearing =
+                frontBearing(frontCam.ballDistance, frontCam.ballAngle, &dy);
+            frontBall.heading = wrap180(yaw + kCamToImu * bearing);
+            frontBall.distance = frontToMirrorPx(dy);
+            frontBall.ms = now;
+            frontDy = dy;
+
+            if (frontCam.ballDistance < kFrontNearPx &&
+                fabsf(frontCam.ballAngle) < kFrontCenterDeg)
+                frontNearMS = now;
+        }
+    }
+}
+
+// Front camera first (better view); mirror when the front does not see the
+// object or both disagree (e.g. the front confusing the goal with the ball).
+static const Obs &pickObs(const Obs &front, const Obs &mirror, uint32_t now,
+                          char *src) {
+    bool f = recent(front.ms, kFreshMS, now);
+    bool m = recent(mirror.ms, kFreshMS, now);
+    if (f && (!m || fabsf(wrap180(front.heading - mirror.heading)) <
+                        kFuseMaxDiffDeg)) {
+        *src = 'F';
+        return front;
+    }
+    if (m) {
+        *src = 'M';
+        return mirror;
+    }
+    *src = '-';
+    return front.ms > mirror.ms ? front : mirror; // newest stale sighting
+}
+
+static void fuseCameras(uint32_t now) {
+    const Obs &g = pickObs(frontGoal, mirrorGoal, now, &goalSrc);
+    if (g.ms != 0 && g.ms != goal.seenMS) {
+        float target = g.heading;
+        if (recent(goal.seenMS, kGoalLostMS, now))
+            target = wrap180(goal.heading +
+                             kGoalAlpha * wrap180(target - goal.heading));
+        goal.heading = target;
+        goal.seenMS = g.ms;
+    }
+
+    const Obs &b = pickObs(frontBall, mirrorBall, now, &ballSrc);
+    if (b.ms != 0 && b.ms != ball.seenMS) {
+        ball.heading = b.heading;
+        // Thresholds are in mirror px: prefer its distance while it is live
+        ball.distance = recent(mirrorBall.ms, kFreshMS, now)
+                            ? mirrorBall.distance
+                            : b.distance;
+        ball.seenMS = b.ms;
+
+        float phi = fabsf(ballFromGoal());
+        if (ball.distance < kNearPx && phi < kAlignDeg) {
+            nearAlignedMS = b.ms;
+        } else if (ball.distance > kNearPx * kAwayFactor ||
+                   phi > kFrontExitDeg) {
+            nearAlignedMS = 0;
+            ballAwayMS = b.ms;
+        }
     }
 }
 
@@ -364,8 +470,7 @@ void setup() {
 
     homeYaw = gyro.getYaw();
     goal.heading = homeYaw; // IMU memory until the goal is seen
-    lastYaw = homeYaw;
-    lastYawChangeMS = millis();
+    lastGoodYaw = homeYaw;
 
     pid.setTarget(homeYaw);
     pid.setOutputLimit(kMaxRot);
@@ -378,22 +483,51 @@ void setup() {
 
 void loop() {
     gyro.update();
-    float yaw = gyro.getYaw();
     uint32_t now = millis();
+
+    // ---- IMU health: samples must keep arriving. If they stop (sensor reset
+    // after a hit, I2C hang) coast and retry instead of stopping for good.
+    if (now - gyro.lastSampleMS() >= kImuStaleMS) {
+        if (!imuLost) {
+            imuLost = true;
+            lastImuRetryMS = now;
+            Serial.println("striker-demo_v1: IMU lost, coasting and retrying");
+        }
+        if (now - lastImuRetryMS >= kImuRetryMS) {
+            lastImuRetryMS = now;
+            gyro.reinit();
+        }
+        motors.coast();
+        currentSpeed = 0.0f;
+        return;
+    }
+    if (imuLost) {
+        // Re-anchor: assume the robot did not turn while coasting, so the
+        // power-on heading (homeYaw) and the goal memory stay valid.
+        imuLost = false;
+        yawOffset = wrap180(lastGoodYaw - gyro.getYaw());
+        pid.reset();
+        lastLoopUs = micros();
+        Serial.printf(
+            "striker-demo_v1: IMU back (resets=%lu), yaw re-anchored\n",
+            (unsigned long)gyro.resetCount());
+    }
+    float yaw = wrap180(gyro.getYaw() + yawOffset);
+    lastGoodYaw = yaw;
+
     readCameras(yaw, now);
 
+    // Control at 100 Hz (loop() keeps running forever; this only skips the
+    // control step between IMU samples so dt and the PID derivative are sane)
     uint32_t nowUs = micros();
     if (nowUs - lastLoopUs < kLoopUs)
         return;
     float dt = (nowUs - lastLoopUs) * 0.000001f;
     lastLoopUs = nowUs;
 
-    if (yaw != lastYaw) {
-        lastYaw = yaw;
-        lastYawChangeMS = now;
-    }
-
     // ---- Perception
+    fuseCameras(now);
+
     // Nothing seen for a while: forget the goal memory, face power-on heading
     if (!recent(anySeenMS, kNothingSeenMS, now))
         goal.heading = homeYaw;
@@ -464,13 +598,7 @@ void loop() {
     dir = wrap180(dir);
     rampSpeed(targetSpeed, dt);
 
-    // ---- Safety: frozen IMU while trying to turn -> stop for good
-    if (enabled && rot != 0.0f && now - lastYawChangeMS > kImuStaleMS) {
-        enabled = false;
-        Serial.println("striker-demo_v1: IMU stale, motors disabled");
-    }
-
-    if (!enabled || (currentSpeed < 1.0f && rot == 0.0f))
+    if (currentSpeed < 1.0f && rot == 0.0f)
         motors.coast();
     else
         motors.move(dir, currentSpeed, rot);
@@ -478,12 +606,14 @@ void loop() {
     static uint32_t lastPrintMS = 0;
     if (now - lastPrintMS > kPrintMS) {
         lastPrintMS = now;
-        Serial.printf("[%s|%s] ball=%s rel=%.0f d=%.0f phi=%.0f | goal=%s "
-                      "rel=%.0f | front=%d blind=%d | dir=%.0f spd=%.0f "
-                      "rot=%.0f\n",
-                      stateName(state), quadrantName(quadrant),
-                      ballVisible ? "Y" : "n", ballRel, ball.distance, phi,
-                      goalVisible ? "Y" : "n", goalRel, frontNear, blindHint,
-                      dir, currentSpeed, rot);
+        Serial.printf(
+            "[%s|%s] ball=%s%c rel=%.0f d=%.0f phi=%.0f | goal=%s%c "
+            "rel=%.0f | front=%d blind=%d | dir=%.0f spd=%.0f "
+            "rot=%.0f | cal: fRel=%.0f mRel=%.0f fdy=%.0f md=%.0f\n",
+            stateName(state), quadrantName(quadrant), ballVisible ? "Y" : "n",
+            ballSrc, ballRel, ball.distance, phi, goalVisible ? "Y" : "n",
+            goalSrc, goalRel, frontNear, blindHint, dir, currentSpeed, rot,
+            relAngle(frontBall.heading, yaw), relAngle(mirrorBall.heading, yaw),
+            frontDy, mirrorBall.distance);
     }
 }

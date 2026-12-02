@@ -46,7 +46,8 @@ BLUE_THRESHOLDS = [
 ]
 
 uart = UART(3, 115200)
-led = pyb.LED(3)  # blue LED: blinks every frame while the script is running
+led = pyb.LED(3)
+led.off()  # status LED off (it used to blink every frame)
 
 
 def initialize_open():
@@ -113,7 +114,6 @@ def main():
     cam = initialize_open()
     clock = time.clock()
     while True:
-        led.toggle()
         clock.tick()
         img = cam.snapshot()
         rx, ry = reference(img)
