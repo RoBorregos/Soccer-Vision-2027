@@ -17,12 +17,13 @@ void setup() {
 }
 
 void loop() {
+    gyro.update(); // Update the sensor readings
     Serial.print("Angular Acceleration: ");
     Serial.println(String(gyro.getAccelerationAngular()));
 
     Serial.print("Yaw: ");
-    Serial.println(String(gyro.getYaw()));
+    Serial.println(String(gyro.getYawRadians()));
 
-    gyro.update(); // Update the sensor readings
+    
     delay(50);
 }

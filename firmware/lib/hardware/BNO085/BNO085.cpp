@@ -9,7 +9,7 @@ BNO085::BNO085(Adafruit_BNO08x &hardwareInstance, TwoWire &bus, uint8_t i2cAddr,
     : bno(hardwareInstance), // We bind our wrapper directly to the injected
                              // static memory
       i2cBus(bus), i2cAddr(i2cAddr), interruptPin(interruptPin), yaw(0.0f),
-      accelerationAngular(0.0f), previous_velocityAngular(0.0f) {}
+      accelerationAngular(0.0f), previous_velocityAngular(0.0f), yawRadians(0.0f) {}
 
 bool BNO085::init() {
     if (!bno.begin_I2C(i2cAddr, &i2cBus, interruptPin)) {
@@ -25,6 +25,7 @@ bool BNO085::init() {
 }
 
 float BNO085::getYaw() const { return this->yaw; }
+float BNO085::getYawRadians() const {return this->yawRadians;}
 
 void BNO085::update() {
     sh2_SensorValue_t sensorValue;
@@ -42,10 +43,10 @@ void BNO085::update() {
     float k = sensorValue.un.rotationVector.k;       // q3
     float real = sensorValue.un.rotationVector.real; // q0
 
-    float yawRadians =
+    this->yawRadians =
         atan2(2.0f * (real * k + i * j), real * real + i * i - j * j - k * k);
-
-    this->yaw = yawRadians * 180.0f / PI;
+    
+    this->yaw = this->yawRadians * 180.0f / PI;
 
 #ifdef PID_CALIBRATION
     unsigned long current_time = micros();

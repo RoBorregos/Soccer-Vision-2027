@@ -8,4 +8,5 @@ class IMUInterface {
     virtual void update() = 0;
     virtual float getYaw() const = 0;
     virtual float getAccelerationAngular() const = 0;
+    virtual float getYawRadians() const = 0;
 };

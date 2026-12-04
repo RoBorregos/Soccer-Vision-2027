@@ -16,6 +16,7 @@ class BNO085 : public IMUInterface {
     float accelerationAngular;
     float previous_velocityAngular;
     unsigned long previous_time;
+    float yawRadians;
 
   public:
     // Constructor accepts the hardware instance reference
@@ -27,4 +28,5 @@ class BNO085 : public IMUInterface {
     void update() override;
     float getYaw() const override;
     float getAccelerationAngular() const override;
+    float getYawRadians() const override;
 };
