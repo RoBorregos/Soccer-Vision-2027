@@ -81,12 +81,12 @@ constexpr float kMirrorEqPx[] = {12.0f, 25.0f, 50.0f, 100.0f};
 constexpr float kFuseMaxDiffDeg = 25.0f; // cameras disagree
 
 // ---- Speeds
-constexpr float kApproachMaxSpeed = 110.0f;
-constexpr float kApproachMinSpeed = 70.0f;
-constexpr float kOrbitSpeed = 80.0f;
-constexpr float kPushSpeed = 140.0f;
+constexpr float kApproachMaxSpeed = 150.0f;
+constexpr float kApproachMinSpeed = 100.0f;
+constexpr float kOrbitSpeed = 120.0f;
+constexpr float kPushSpeed = 170.0f;
 constexpr float kBackoffSpeed = 110.0f;
-constexpr float kAccelPerSec = 350.0f;
+constexpr float kAccelPerSec = 400.0f;
 
 // ---- Timing
 constexpr uint32_t kLoopUs = 10000;

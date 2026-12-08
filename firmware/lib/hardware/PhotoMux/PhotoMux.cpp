@@ -92,7 +92,7 @@ float PhotoMux::getRawAverage(Side side) {
 // - Line detection: compare average to threshold
 bool PhotoMux::isLineDetected(Side side) {
     float average = getAverage(side);
-    return average <= maxThresholds[side]; //average >= minThresholds[side] && average <= maxThresholds[side];
+    return average >= maxThresholds[side]; //average >= minThresholds[side] && average <= maxThresholds[side];
 }
 
 // - Read sensors directly (no mux) and compute average

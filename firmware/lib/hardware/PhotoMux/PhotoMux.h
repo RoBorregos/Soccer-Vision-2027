@@ -5,7 +5,7 @@
 #include <limits.h>
 
 // - Sides around the robot
-enum Side { FRONT, LEFT, RIGHT, BACK };
+enum Side { FRONT, LEFT, BACK, RIGHT };
 
 class PhotoMux {
 public:
