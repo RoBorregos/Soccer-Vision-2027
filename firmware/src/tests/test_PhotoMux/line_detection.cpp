@@ -118,7 +118,7 @@ void loop() {
     // hold(0, 0, kRotation, kMoveMS);
 
     // Foward
-    if (!phototransistors.isLineDetected(FRONT) || !phototransistors.isLineDetected(BACK) || !phototransistors.isLineDetected(LEFT)){
+    if (phototransistors.isLineDetected(FRONT) || phototransistors.isLineDetected(BACK) || phototransistors.isLineDetected(LEFT)){
         motors.coast();
     } else {
         motors.move(0,kSpeed,0);
