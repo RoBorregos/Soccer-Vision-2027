@@ -51,9 +51,23 @@ PhotoMux::Sensor left[7] = {
   {3, 7}
 };
 
+const Side CURRENT_SENSOR[3] = {LEFT, FRONT, BACK};
+const int NUM_SENSORS = 3;
 const int NUM_SAMPLES = 500;
-const Side CURRENT_SENSOR = BACK;
 
+// Cambia esto por tu forma real de leer el sensor de cada lado
+int readSensor(Side side) {
+  return phototransistors.getAverage(side);
+}
+
+const char* sideName(Side side) {
+  switch (side) {
+    case LEFT:  return "LEFT";
+    case FRONT: return "FRONT";
+    case BACK:  return "BACK";
+    default:    return "?";
+  }
+}
 
 void waitForSerial(const char* msg) {
   Serial.println(msg);
@@ -61,19 +75,21 @@ void waitForSerial(const char* msg) {
   while (Serial.available()) Serial.read();  // limpia el buffer
 }
 
-void sampleSurface(const char* name, int &minVal, int &maxVal) {
+void sampleSurface(Side side, const char* surface, int &minVal, int &maxVal) {
   minVal = 32767;
   maxVal = 0;
 
   for (int n = 0; n < NUM_SAMPLES; n++) {
-    int v = phototransistors.getAverage(CURRENT_SENSOR);  // cambia "sensor" por el nombre de tu objeto
+    int v = readSensor(side);
     if (v < minVal) minVal = v;
     if (v > maxVal) maxVal = v;
     delay(5);  // ~2.5 s en total
   }
 
   Serial.print("== ");
-  Serial.print(name);
+  Serial.print(sideName(side));
+  Serial.print(" | ");
+  Serial.print(surface);
   Serial.print(" ==  min: ");
   Serial.print(minVal);
   Serial.print("  max: ");
@@ -96,21 +112,46 @@ void setup() {
     phototransistors.setThresholdRange(RIGHT, pmc::ids::RIGHT_THRESHOLD_MIN, pmc::ids::RIGHT_THRESHOLD_MAX);
     phototransistors.setThresholdRange(BACK,  pmc::ids::BACK_THRESHOLD_MIN, pmc::ids::BACK_THRESHOLD_MAX);
 
-    int greenMax, greenMin, whiteMax, whiteMin;
+    int maxGreen[NUM_SENSORS];
+  int minWhite[NUM_SENSORS];
 
-    waitForSerial("Pon el sensor sobre VERDE y manda cualquier caracter...");
-    sampleSurface("VERDE", greenMin, greenMax);
+  for (int i = 0; i < NUM_SENSORS; i++) {
+    Side side = CURRENT_SENSOR[i];
+    int greenMin, greenMax, whiteMin, whiteMax;
 
-    waitForSerial("Pon el sensor sobre BLANCO y manda cualquier caracter...");
-    sampleSurface("BLANCO", whiteMin, whiteMax);
+    Serial.println();
+    Serial.print(">>> Sensor ");
+    Serial.print(i + 1);
+    Serial.print("/");
+    Serial.print(NUM_SENSORS);
+    Serial.print(": ");
+    Serial.println(sideName(side));
 
-    Serial.println("== RESUMEN ==");
-    Serial.print("maxVerde: ");
-    Serial.println(greenMax);
-    Serial.print("minBlanco: ");
-    Serial.println(whiteMin);
-    Serial.print("threshold sugerido: ");
-    Serial.println((greenMax + whiteMin) / 2);
+    char msg[64];
+
+    snprintf(msg, sizeof(msg), "[%s] Pon el sensor sobre VERDE y manda cualquier caracter...", sideName(side));
+    waitForSerial(msg);
+    sampleSurface(side, "VERDE", greenMin, greenMax);
+
+    snprintf(msg, sizeof(msg), "[%s] Pon el sensor sobre BLANCO y manda cualquier caracter...", sideName(side));
+    waitForSerial(msg);
+    sampleSurface(side, "BLANCO", whiteMin, whiteMax);
+
+    maxGreen[i] = greenMax;
+    minWhite[i] = whiteMin;
+  }
+
+  Serial.println();
+  Serial.println("== RESUMEN ==");
+  for (int i = 0; i < NUM_SENSORS; i++) {
+    Serial.print(sideName(CURRENT_SENSOR[i]));
+    Serial.print("  maxVerde: ");
+    Serial.print(maxGreen[i]);
+    Serial.print("  minBlanco: ");
+    Serial.print(minWhite[i]);
+    Serial.print("  threshold sugerido: ");
+    Serial.println((maxGreen[i] + minWhite[i]) / 2);
+  }
 }
 
 void loop() {
