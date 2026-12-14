@@ -1,6 +1,12 @@
 #!/bin/bash
 # .githooks/post-checkout
 
+# Git LFS: core.hooksPath hides the hook git-lfs would install. Runs before the
+# early exits below so every checkout reaches it.
+if command -v git-lfs >/dev/null 2>&1; then
+    git lfs post-checkout "$@"
+fi
+
 if [ "$GIT_HOOK_POST_CHECKOUT_RUNNING" = "1" ]; then
     exit 0
 fi

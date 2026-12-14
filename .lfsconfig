@@ -1,0 +1,6 @@
+# LFS files live in Cloudflare R2, not GitHub. Never put keys here (public repo).
+[lfs]
+	url = https://soccer-vision-lfs.roborregos.workers.dev/75a631178ab5d52024cf306590faf0bc.r2.cloudflarestorage.com/soccer-vision-2027
+	locksverify = false
+	skipdownloaderrors = true
+	fetchexclude = *
