@@ -1,0 +1,4 @@
+#!/bin/sh
+# Uploads LFS objects; core.hooksPath hides the hook git-lfs would install.
+command -v git-lfs >/dev/null 2>&1 || { echo >&2 "git-lfs not found, run scripts/gitSetup.sh"; exit 2; }
+git lfs pre-push "$@"

@@ -65,3 +65,19 @@ else
     echo "No .githooks directory found."
     exit 1
 fi
+
+# Hand the R2 key in .env to Git's credential helper (Git does not read .env itself)
+env_value() { sed -n "s/^$1=//p" .env | tr -d '\r'; }
+if [ -f .env ]; then
+    key_id=$(env_value USR_KEY_ID)
+    secret=$(env_value USR_SECRET)
+    if [ -z "$key_id" ] || [ -z "$secret" ]; then
+        echo "USR_KEY_ID or USR_SECRET is empty in .env, skipping R2 credentials."
+    elif ! git config --get credential.helper &> /dev/null; then
+        echo "No git credential helper configured; Git will ask for the R2 key instead."
+    else
+        printf 'url=%s\nusername=%s\npassword=%s\n\n' \
+            "$(git config -f .lfsconfig lfs.url)" "$key_id" "$secret" | git credential approve
+        echo "R2 credentials saved."
+    fi
+fi
