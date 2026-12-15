@@ -14,8 +14,19 @@ if [ "$#" -gt 0 ]; then
     files=("$@")
 else
     # Tracked and untracked (not ignored) files, so new sources are included too
-    mapfile -t files < <(git ls-files --cached --others --exclude-standard -- 'firmware/*.c' 'firmware/*.cc' 'firmware/*.cpp' 'firmware/*.h' 'firmware/*.hpp')
+    # No mapfile: macOS ships bash 3.2
+    files=()
+    while IFS= read -r file; do
+        files+=("$file")
+    done < <(git ls-files --cached --others --exclude-standard -- 'firmware/*.c' 'firmware/*.cc' 'firmware/*.cpp' 'firmware/*.h' 'firmware/*.hpp')
 fi
+
+# bash 3.2 with set -u errors on expanding an empty array
+if [ "${#files[@]}" -eq 0 ]; then
+    echo "No C/C++ files to format."
+    exit 0
+fi
+
 
 STYLE="{BasedOnStyle: LLVM, IndentWidth: 4}"
 changed=()
