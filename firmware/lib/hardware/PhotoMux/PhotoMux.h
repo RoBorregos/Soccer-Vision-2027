@@ -8,12 +8,11 @@
 enum Side { FRONT, LEFT, RIGHT, BACK };
 
 class PhotoMux {
-public:
-
+  public:
     // - Sensor: mux index + analog channel
     struct Sensor {
-        uint8_t muxIndex;   // - mux number
-        uint8_t channel;    // - analog pin (A0..)
+        uint8_t muxIndex; // - mux number
+        uint8_t channel;  // - analog pin (A0..)
     };
 
     // - Constructor: store pin mappings
@@ -23,7 +22,7 @@ public:
     void begin();
 
     // - configure sensors for a side
-    void configureSide(Side side, const Sensor* sensors, uint8_t count);
+    void configureSide(Side side, const Sensor *sensors, uint8_t count);
     // - set detection thresholds range
     void setThresholdRange(Side side, int minThreshold, int maxThreshold);
 
@@ -33,35 +32,35 @@ public:
     float getRawAverage(Side side); // - raw averaged reading
     int readSensor(uint8_t muxIndex, uint8_t channel); // - read one sensor
 
-private:
-    uint8_t _selectPins[3];     // - mux select pins
-    uint8_t _muxPins[4];        // - analog input pins
+  private:
+    uint8_t _selectPins[3]; // - mux select pins
+    uint8_t _muxPins[4];    // - analog input pins
 
-    int minThresholds[4];       // - per-side minimum thresholds
-    int maxThresholds[4];       // - per-side maximum thresholds
+    int minThresholds[4]; // - per-side minimum thresholds
+    int maxThresholds[4]; // - per-side maximum thresholds
 
     // - sensor arrays per side
-    Sensor* frontSensors;
+    Sensor *frontSensors;
     uint8_t frontCount;
 
-    Sensor* leftSensors;
+    Sensor *leftSensors;
     uint8_t leftCount;
 
-    Sensor* rightSensors;
+    Sensor *rightSensors;
     uint8_t rightCount;
 
-    Sensor* backSensors;
+    Sensor *backSensors;
     uint8_t backCount;
 
     int max_channel = 3;
 
-
     // - low-level helpers
     void selectChannel(uint8_t channel); // - set mux selects
-    
-    float readAverage(const Sensor* sensors, uint8_t size); // - avg on array
 
-    void readWithoutMux(const Sensor* sensors, uint8_t size, float& average, float& rawAverage); // - direct read
+    float readAverage(const Sensor *sensors, uint8_t size); // - avg on array
+
+    void readWithoutMux(const Sensor *sensors, uint8_t size, float &average,
+                        float &rawAverage); // - direct read
 
     /* How to use readWithoutMux:
     Sensors on A0, A1
@@ -72,7 +71,7 @@ private:
     float frontAvg, frontRaw;
     readWithoutMux(frontSensors, 2, frontAvg, frontRaw);
     frontAvg now holds the average reading of the front sensors
-    LEFT 
+    LEFT
     Sensors on A2, A3
     Sensor leftSensors[] = {
     {0, A2},
